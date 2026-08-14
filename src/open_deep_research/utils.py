@@ -16,7 +16,7 @@ from langchain_core.messages import (
     MessageLikeRepresentation,
     filter_messages,
 )
-from langchain_core.runnables import RunnableConfig
+from langchain_core.runnables import Runnable, RunnableConfig
 from langchain_core.tools import (
     BaseTool,
     InjectedToolArg,
@@ -83,12 +83,15 @@ async def tavily_search(
     
     # Initialize summarization model with retry logic
     model_api_key = get_api_key_for_model(configurable.summarization_model, config)
-    summarization_model = init_chat_model(
-        model=configurable.summarization_model,
-        max_tokens=configurable.summarization_model_max_tokens,
-        api_key=model_api_key,
-        tags=["langsmith:nostream"]
-    ).with_structured_output(Summary).with_retry(
+    summarization_model = disable_deepseek_thinking(
+        init_chat_model(
+            model=configurable.summarization_model,
+            max_tokens=configurable.summarization_model_max_tokens,
+            api_key=model_api_key,
+            tags=["langsmith:nostream"]
+        ).with_structured_output(Summary),
+        configurable.summarization_model,
+    ).with_retry(
         stop_after_attempt=configurable.max_structured_output_retries
     )
     
@@ -891,6 +894,18 @@ def get_config_value(value):
     else:
         return value.value
 
+def disable_deepseek_thinking(chain: Runnable, model_name: str) -> Runnable:
+    """Disable thinking mode for DeepSeek V4 models.
+
+    DeepSeek V4 models are always in thinking mode by default, in which the
+    API rejects forced tool_choice (used by with_structured_output) and
+    requires reasoning_content to be passed back on every tool-call turn.
+    Disabling thinking restores standard function-calling behaviour.
+    """
+    if model_name.lower().startswith("deepseek"):
+        return chain.bind(extra_body={"thinking": {"type": "disabled"}})
+    return chain
+
 def get_api_key_for_model(model_name: str, config: RunnableConfig):
     """Get API key for a specific model from environment or config."""
     should_get_from_config = os.getenv("GET_API_KEYS_FROM_CONFIG", "false")
@@ -905,14 +920,18 @@ def get_api_key_for_model(model_name: str, config: RunnableConfig):
             return api_keys.get("ANTHROPIC_API_KEY")
         elif model_name.startswith("google"):
             return api_keys.get("GOOGLE_API_KEY")
+        elif model_name.startswith("deepseek:"):
+            return api_keys.get("DEEPSEEK_API_KEY") or api_keys.get("OPENAI_API_KEY")
         return None
     else:
-        if model_name.startswith("openai:"): 
+        if model_name.startswith("openai:"):
             return os.getenv("OPENAI_API_KEY")
         elif model_name.startswith("anthropic:"):
             return os.getenv("ANTHROPIC_API_KEY")
         elif model_name.startswith("google"):
             return os.getenv("GOOGLE_API_KEY")
+        elif model_name.startswith("deepseek:"):
+            return os.getenv("DEEPSEEK_API_KEY") or os.getenv("OPENAI_API_KEY")
         return None
 
 def get_tavily_api_key(config: RunnableConfig):

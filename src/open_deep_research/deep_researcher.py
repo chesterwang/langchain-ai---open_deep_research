@@ -41,6 +41,7 @@ from open_deep_research.state import (
 )
 from open_deep_research.utils import (
     anthropic_websearch_called,
+    disable_deepseek_thinking,
     get_all_tools,
     get_api_key_for_model,
     get_model_token_limit,
@@ -87,8 +88,10 @@ async def clarify_with_user(state: AgentState, config: RunnableConfig) -> Comman
     
     # Configure model with structured output and retry logic
     clarification_model = (
-        configurable_model
-        .with_structured_output(ClarifyWithUser)
+        disable_deepseek_thinking(
+            configurable_model.with_structured_output(ClarifyWithUser),
+            configurable.research_model,
+        )
         .with_retry(stop_after_attempt=configurable.max_structured_output_retries)
         .with_config(model_config)
     )
@@ -140,8 +143,10 @@ async def write_research_brief(state: AgentState, config: RunnableConfig) -> Com
     
     # Configure model for structured research question generation
     research_model = (
-        configurable_model
-        .with_structured_output(ResearchQuestion)
+        disable_deepseek_thinking(
+            configurable_model.with_structured_output(ResearchQuestion),
+            configurable.research_model,
+        )
         .with_retry(stop_after_attempt=configurable.max_structured_output_retries)
         .with_config(research_model_config)
     )
@@ -203,8 +208,10 @@ async def supervisor(state: SupervisorState, config: RunnableConfig) -> Command[
     
     # Configure model with tools, retry logic, and model settings
     research_model = (
-        configurable_model
-        .bind_tools(lead_researcher_tools)
+        disable_deepseek_thinking(
+            configurable_model.bind_tools(lead_researcher_tools),
+            configurable.research_model,
+        )
         .with_retry(stop_after_attempt=configurable.max_structured_output_retries)
         .with_config(research_model_config)
     )
@@ -404,8 +411,10 @@ async def researcher(state: ResearcherState, config: RunnableConfig) -> Command[
     
     # Configure model with tools, retry logic, and settings
     research_model = (
-        configurable_model
-        .bind_tools(tools)
+        disable_deepseek_thinking(
+            configurable_model.bind_tools(tools),
+            configurable.research_model,
+        )
         .with_retry(stop_after_attempt=configurable.max_structured_output_retries)
         .with_config(research_model_config)
     )
