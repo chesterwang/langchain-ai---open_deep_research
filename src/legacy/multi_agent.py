@@ -213,7 +213,7 @@ async def supervisor(state: ReportState, config: RunnableConfig):
             supervisor_tool_list,
             parallel_tool_calls=False,
             # force at least one tool call
-            tool_choice="any"
+            # tool_choice="any"
         )
     )
 
@@ -381,7 +381,8 @@ async def research_agent(state: SectionState, config: RunnableConfig):
             await llm.bind_tools(research_tool_list,             
                                  parallel_tool_calls=False,
                                  # force at least one tool call
-                                 tool_choice="any").ainvoke(
+                                 #  tool_choice="any"
+                                 ).ainvoke(
                 [
                     {
                         "role": "system",
